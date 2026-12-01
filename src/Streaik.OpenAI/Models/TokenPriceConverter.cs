@@ -7,29 +7,21 @@ namespace Streaik.OpenAI.Models;
 
 public sealed class TokenPriceConverter : JsonConverter<decimal>
 {
-    private const decimal PerMillion = 1_000_000m;
-
     public override decimal Read(
         ref Utf8JsonReader reader,
         Type typeToConvert,
         JsonSerializerOptions options)
-    {
-        var perToken = reader.TokenType switch
+        => reader.TokenType switch
         {
-            JsonTokenType.String => decimal.Parse(reader.GetString()!, CultureInfo.InvariantCulture),
-            JsonTokenType.Number => reader.GetDecimal(),
+            JsonTokenType.String when decimal.TryParse(reader.GetString(),
+                NumberStyles.Number | NumberStyles.AllowExponent, CultureInfo.InvariantCulture, out var quotedPrice) => quotedPrice,
+            JsonTokenType.Number when reader.TryGetDecimal(out var numericPrice) => numericPrice,
             _ => throw new JsonException("Invalid token price")
         };
-
-        return perToken;
-    }
 
     public override void Write(
         Utf8JsonWriter writer,
         decimal value,
         JsonSerializerOptions options)
-    {
-        // internal value is already per 1M → write as number
-        writer.WriteNumberValue(value);
-    }
+        => writer.WriteNumberValue(value);
 }

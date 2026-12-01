@@ -147,6 +147,32 @@ public class SerializationRegressionTests
         Assert.Equal(JsonValueKind.Number, JsonSerializer.SerializeToElement(price, Json).GetProperty("input").ValueKind);
     }
 
+    [Theory]
+    [InlineData("\"1.125e-7\"")]
+    [InlineData("1.125e-7")]
+    public void Model_prices_accept_scientific_notation_as_strings_and_numbers(string input)
+    {
+        var price = JsonSerializer.Deserialize<ModelPricing>(
+            $$"""{"input":{{input}},"output":"2E-6","input_cache_read":"5.25e-8","input_cache_write":null}""", Json)!;
+        Assert.Equal(0.0000001125m, price.Input);
+        Assert.Equal(0.000002m, price.Output);
+        Assert.Equal(0.0000000525m, price.InputCacheRead);
+        Assert.Null(price.InputCacheWrite);
+        Assert.Equal(0.0000001125m, JsonSerializer.SerializeToElement(price, Json).GetProperty("input").GetDecimal());
+    }
+
+    [Theory]
+    [InlineData("\"not-a-price\"")]
+    [InlineData("\"1e100\"")]
+    [InlineData("1e100")]
+    [InlineData("true")]
+    public void Invalid_model_prices_report_json_errors(string input)
+    {
+        var error = Assert.Throws<JsonException>(() =>
+            JsonSerializer.Deserialize<ModelPricing>($$"""{"input":{{input}}}""", Json));
+        Assert.Equal("$.input", error.Path);
+    }
+
     private static object RoundTrip(Type type, string body)
     {
         var value = JsonSerializer.Deserialize(body, type, Json)!;
